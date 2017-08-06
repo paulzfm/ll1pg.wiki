@@ -32,4 +32,4 @@ E : else S | /* empty */
 
 ### Strict Mode
 
-By open the strict mode with option `-strict`, no conflicts will be automatically eliminated by the priority trick. When the given grammar is not strictly an LL(1) grammar, exceptions will be thrown to inform you where the conflicts locate.
+By opening the strict mode with option `-strict`, no conflicts will be automatically eliminated by the priority trick. When the given grammar is not strictly an LL(1) grammar, exceptions will be thrown to inform you where the conflicts locate.
