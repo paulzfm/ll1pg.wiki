@@ -59,9 +59,9 @@ You have to declare these six headers:
 - `<class>` declares the name with inherited classes or interfaces of the parser class.
 - `<tokens>` declares all terminals of the CFG.
 - `<start>` declares the starting symbols of the CFG.
-- `<sem>` declares the name of the semantic value class, will be discussed later ???.
+- `<sem>` declares the name of the semantic value class, will be discussed [later](#Rules).
 
-Consider the following header declaration from demo `arith`:
+Consider the following header declaration from demo [arith](https://github.com/paulzfm/LL1-Parser-Gen/tree/master/demos/arith/src/arith/Parser.spec#L14):
 
 ```
 %package arith
@@ -101,3 +101,53 @@ The correlations between the specification declarations and the generated Java c
 
 ### Rules
 
+To describe the syntax of your target language, you have to design the CFG. The definition of rules are similar to the productions in CFG. Consider the CFG of `arith`:
+
+```
+E  -> T E1
+E1 -> + T E1 | <empty>
+T  -> F T1
+T1 -> * F T1 | <empty>
+F  -> (E) | a
+```
+
+To define the rule for `E1 -> + T E1 | <empty>`, simply write
+
+```
+E1  :   '+' T E1
+    |   /* empty */
+    ;
+```
+
+Here, `:` is used instead of `->` in CFG. The right-hand side is a sequence of terms. Terms that are already declared in `<tokens>` are terminals, while other undeclared terms are non-terminals. For each non-terminal, it must have a definition in the specification file. You shouldn't use any undefined term like `F1` which has no definition in the CFG above. Consider `'+' T E1`, '+' is a terminal declared in `<tokens>`, `T` is defined with `T  -> F T1` and `E1` is recursively defined. Thus, this rule is valid.
+
+Similar to `yacc`, a crucial thing is that when some tokens are consumed by successfully applying some rule, user-defined actions should be executed to yield some result. Under an usual condition, the user wants to store the parsing result in an abstract syntax tree (AST). For instance,
+
+```
+E1  :   '+' T E1
+        {
+            $$.terms.add(new Term(Expr.ADD, $2.expr));
+            $$.terms.addAll($3.terms);
+        }
+    |   /* empty */
+    ;
+```
+
+when rule `E1 -> '+' T E1` is applied, actions
+
+```java
+$$.terms.add(new Term(Expr.ADD, $2.expr));
+$$.terms.addAll($3.terms);
+```
+
+are executed. For each term in the rule `E1 -> '+' T E1`, we label it with a semantic value object: `$$` for the left-hand side `E1`, and `$k` for the `k`-th right-hand side terms, i.e., `$1` for '+', `$2` for `T`, and `$3` for the right-hand side `E1`. A common situation is that you read some data from right-hand side semantic values (`$2.expr`, `$3.terms`) and you store some data into the left-hand side semantic value (`$$.terms.add`, `$$.terms.addAll`). Later, the parsed result for the left-hand side non-terminal are available to access.
+
+The action block inside a pair of `{}` are just Java code except the special notation for semantic value object `$$, $1, ...`. Thereby, it is up to you to do any black magic. In the generation phase, these action codes are directly embedded into the parser functions. Our tool never compiles these action codes, we leave it to the java complier after the potentially faulty parser is generated.
+
+To have a better understanding of how actions are exactly emitted, take a closer look at
+
+- [the specification](https://github.com/paulzfm/LL1-Parser-Gen/blob/master/demos/arith/src/arith/Parser.spec#L29),
+- [the generated parser](https://github.com/paulzfm/LL1-Parser-Gen/blob/master/demos/arith/src/arith/Parser.java), and
+- [the semantic value definition](https://github.com/paulzfm/LL1-Parser-Gen/blob/master/demos/arith/src/arith/SemValue.java).
+
+in project [arith](https://github.com/paulzfm/LL1-Parser-Gen/tree/master/demos/arith).
